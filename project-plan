@@ -1,0 +1,1149 @@
+Gin Rummy LAN Web App — Implementation-Ready Project Scope
+1. Project summary
+
+Build a LAN-hosted Python web application that allows 2 players to join a lobby and play a full match of Gin Rummy in real time through a browser.
+
+The application must support:
+
+multiple lobbies at once
+
+player-set display names
+
+joining by either:
+
+visible lobby list
+
+join code
+
+automatic reconnect within 30 seconds
+
+removal/forfeit if reconnect does not occur within that window
+
+a polished 2D card-table style frontend for MVP
+
+desktop browser support only
+
+server-authoritative game logic
+
+each player always seeing themselves from “their side” of the table, with opponent across from them
+
+A future 3D / Three.js version is a stretch goal, not part of MVP.
+
+2. Final scope decisions
+Locked scope
+
+Game format: Full Gin Rummy match
+
+Reconnect policy: Automatic rejoin allowed within 30 seconds
+
+Lobby model: Multiple simultaneous lobbies
+
+Join method: Lobby list and join code
+
+Target devices: Desktop browsers only
+
+Frontend: Nicer 2D card-table style UI in MVP
+
+Deliverable now: Full implementation-ready scope and technical plan
+
+3. Product goals
+Primary goal
+
+Create a reliable, easy-to-host local multiplayer Gin Rummy game for 2 players on the same LAN.
+
+Secondary goals
+
+feel polished enough to be pleasant, not just functional
+
+allow a player to refresh or briefly drop connection without ruining the match
+
+keep implementation simple enough that it can actually be built without birthing a small cathedral of bugs
+
+4. Functional specification
+4.1 Player flow
+Entry
+
+A user visits the LAN site in a browser and sees:
+
+display name input
+
+create lobby button
+
+join by code option
+
+visible list of open lobbies
+
+Lobby creation
+
+A player can:
+
+enter a name
+
+create a new lobby
+
+receive a short lobby code
+
+wait for another player
+
+Lobby join
+
+A player can join by:
+
+selecting an open lobby from the list
+
+entering a lobby code manually
+
+Pre-game lobby
+
+The lobby screen shows:
+
+lobby code
+
+player 1 name
+
+player 2 name / empty slot
+
+connection status
+
+leave lobby button
+
+auto-start when 2 players are present, or optional ready button if desired
+
+During game
+
+Each player sees:
+
+their hand face-up
+
+opponent hand face-down
+
+discard pile
+
+stock pile
+
+score / match progress
+
+current turn indicator
+
+recent action log
+
+connection/reconnect banner if needed
+
+Leaving
+
+A player can:
+
+leave before the game starts
+
+resign or leave during a match
+
+If a player leaves mid-game:
+
+match ends
+
+remaining player wins by forfeit
+
+Disconnect/reconnect
+
+If a player disconnects:
+
+server marks them disconnected
+
+reconnect grace timer begins
+
+player may automatically rejoin same session within 30 seconds
+
+if they reconnect in time, play resumes
+
+if not, they forfeit the match
+
+4.2 Gin Rummy gameplay requirements
+
+Server enforces:
+
+shuffle and deal
+
+stock pile and discard pile initialization
+
+turn order
+
+draw from stock or discard
+
+mandatory discard to end turn
+
+knock rules
+
+gin rules
+
+deadwood count calculation
+
+meld validation
+
+round scoring
+
+match scoring
+
+match end condition
+
+Match format
+
+Recommended default:
+
+match continues until a player reaches 100 points
+
+This should be configurable in a server setting.
+
+End-of-round states
+
+normal knock
+
+gin
+
+undercut
+
+opponent deadwood comparison
+
+score update
+
+next round setup
+
+Match end states
+
+player reaches target score
+
+opponent resigns
+
+opponent disconnect timeout expires
+
+4.3 Board orientation requirement
+
+Each player must see the board from their own perspective:
+
+own hand at bottom
+
+opponent at top
+
+center piles in middle
+
+opponent name above table edge
+
+own name below table edge
+
+This is a presentation rule only.
+The server stores a neutral player order and the client renders relative positions accordingly.
+
+4.4 Multiple lobby behavior
+
+The system supports multiple simultaneous lobbies.
+
+Each lobby has:
+
+unique lobby ID
+
+short join code
+
+status:
+
+open
+
+full
+
+in_progress
+
+reconnect_pending
+
+finished
+
+exactly 0–2 players
+
+its own game state
+
+Lobby list should show only joinable lobbies by default:
+
+open
+
+maybe full but not started only if that state can occur
+
+In-progress lobbies should not be joinable except by reconnecting players.
+
+5. Recommended technical design
+5.1 Stack
+Backend
+
+Python
+
+FastAPI
+
+Uvicorn
+
+WebSockets for real-time gameplay
+
+Frontend
+
+HTML/CSS/JavaScript
+
+optionally HTMX or lightweight vanilla JS
+
+plain JS is enough and keeps this sane
+
+State storage
+
+In-memory for MVP
+
+optional SQLite later for persistence, match history, lobby recovery
+
+Styling/UI
+
+custom CSS with card-table design
+
+no need for Three.js in MVP
+
+5.2 Why this stack
+FACT
+
+FastAPI supports async endpoints and WebSockets well and is a clean fit for browser-based LAN real-time apps.
+
+ASSUMPTION
+
+You want a build that is practical and quick to implement rather than framework-maximalist for sport.
+
+A Flask/SocketIO build would also work, but FastAPI gives a cleaner modern structure for:
+
+session manager
+
+lobby manager
+
+async connection tracking
+
+WebSocket-based updates
+
+6. Proposed architecture
+6.1 Backend modules
+app/main.py
+
+Application entry point:
+
+create FastAPI app
+
+mount static files
+
+register routes and websocket handlers
+
+app/config.py
+
+Configuration values:
+
+reconnect timeout
+
+match target score
+
+lobby code length
+
+server host/port
+
+heartbeat interval
+
+app/models/
+
+Data models and schemas
+
+Suggested files:
+
+player.py
+
+lobby.py
+
+card.py
+
+game_state.py
+
+events.py
+
+app/services/lobby_manager.py
+
+Responsible for:
+
+create lobbies
+
+destroy lobbies
+
+join/leave logic
+
+lobby code lookup
+
+visible lobby list
+
+reconnect tokens/session mapping
+
+app/services/game_manager.py
+
+Responsible for:
+
+starting matches
+
+routing player actions
+
+ending rounds
+
+ending matches
+
+resetting round state
+
+app/services/gin_engine.py
+
+Pure rules engine:
+
+deck creation
+
+shuffling
+
+dealing
+
+legal move validation
+
+meld calculation
+
+deadwood scoring
+
+gin/knock resolution
+
+This should be kept independent from WebSockets and UI.
+
+app/services/connection_manager.py
+
+Responsible for:
+
+active WebSocket tracking
+
+heartbeat timestamps
+
+disconnect detection
+
+reconnect mapping
+
+cleanup tasks
+
+app/routes/http.py
+
+REST endpoints for:
+
+create lobby
+
+list lobbies
+
+join by code
+
+fetch initial state
+
+session bootstrap
+
+app/routes/ws.py
+
+WebSocket endpoint(s):
+
+receive actions
+
+push state updates
+
+push connection/lobby/game events
+
+app/static/
+
+Frontend assets:
+
+CSS
+
+JS
+
+card images
+
+sounds if any
+
+app/templates/
+
+If using server-side rendered entry pages:
+
+index
+
+lobby
+
+game shell
+
+6.2 Frontend screens
+Screen 1: Home / Join screen
+
+Displays:
+
+name field
+
+create lobby button
+
+join code field
+
+join by code button
+
+open lobby list
+
+validation errors
+
+Screen 2: Lobby waiting room
+
+Displays:
+
+lobby code
+
+current players
+
+waiting state
+
+leave lobby button
+
+connection status
+
+auto-transition to game when full
+
+Screen 3: Game table
+
+Displays:
+
+opponent area at top
+
+center stock and discard piles
+
+own hand at bottom
+
+match score panel
+
+round status text
+
+action buttons
+
+action log
+
+reconnect/disconnect overlay banners
+
+Screen 4: Match end
+
+Displays:
+
+winner
+
+final scores
+
+rematch/new lobby options
+
+return to home
+
+7. Card-table style frontend scope
+
+This is the “nice MVP” version rather than grey-dev-box mode.
+
+Visual style goals
+
+green/felt-style table background
+
+centered play area
+
+playing card visuals with rounded corners
+
+subtle shadows and hover effects
+
+opponent area visually mirrored across table
+
+score panel styled like tabletop scoreboard
+
+smooth but lightweight animations for:
+
+draw
+
+discard
+
+turn highlight
+
+reconnect banners
+
+MVP visual features
+
+card fan or horizontal hand layout
+
+clickable cards for discard selection
+
+clear turn prompts
+
+action buttons disabled when move is illegal
+
+highlighted discard pile top
+
+stock pile count display optional
+
+meld/deadwood helper display optional but not mandatory
+
+Not in MVP visual scope
+
+full 3D scene
+
+camera orbit
+
+complex card animation engine
+
+particle effects and cinematic nonsense
+
+8. WebSocket event schema
+
+Use a simple event envelope:
+
+{
+  "type": "event_type",
+  "payload": {}
+}
+8.1 Client → server events
+hello
+
+Sent after WebSocket opens to identify session/reconnect intent.
+
+{
+  "type": "hello",
+  "payload": {
+    "session_token": "abc123",
+    "lobby_code": "Q7KD"
+  }
+}
+heartbeat
+
+Sent every few seconds.
+
+{
+  "type": "heartbeat",
+  "payload": {
+    "ts": 1712345678
+  }
+}
+player_action
+
+Generic game action wrapper.
+
+{
+  "type": "player_action",
+  "payload": {
+    "action": "draw_stock"
+  }
+}
+
+Possible actions:
+
+draw_stock
+
+draw_discard
+
+discard_card
+
+knock
+
+declare_gin
+
+leave_match
+
+discard_card
+
+Could also be explicit:
+
+{
+  "type": "player_action",
+  "payload": {
+    "action": "discard_card",
+    "card_id": "7H"
+  }
+}
+leave_lobby
+{
+  "type": "leave_lobby",
+  "payload": {}
+}
+8.2 Server → client events
+state_sync
+
+Full or partial authoritative state update.
+
+lobby_update
+
+Players joined/left, lobby status changed.
+
+match_started
+
+Game beginning.
+
+turn_update
+
+Whose turn it is.
+
+action_result
+
+Move accepted / rejected with message.
+
+round_end
+
+Round summary and score changes.
+
+match_end
+
+Final result.
+
+player_disconnected
+
+Opponent disconnected, grace timer active.
+
+player_reconnected
+
+Opponent returned.
+
+error
+
+Validation or server error.
+
+9. Data model outline
+9.1 Player
+
+Suggested fields:
+
+player_id
+
+display_name
+
+session_token
+
+lobby_id
+
+seat_index (0 or 1)
+
+connected
+
+last_seen_at
+
+reconnect_deadline
+
+ws_connection_ref (runtime only)
+
+9.2 Lobby
+
+Suggested fields:
+
+lobby_id
+
+join_code
+
+status
+
+created_at
+
+players
+
+game_state
+
+visible_in_list
+
+last_activity_at
+
+9.3 Card
+
+Suggested fields:
+
+rank
+
+suit
+
+card_id
+
+9.4 GameState
+
+Suggested fields:
+
+dealer_index
+
+current_turn_index
+
+stock_pile
+
+discard_pile
+
+hands
+
+round_number
+
+match_scores
+
+pending_action
+
+round_status
+
+match_status
+
+9.5 RoundResult
+
+Suggested fields:
+
+winner_player_id
+
+method (knock, gin, undercut, forfeit)
+
+deadwood_totals
+
+score_delta
+
+new_match_scores
+
+10. Server rules and validation
+10.1 Authoritative state
+
+The server is the single source of truth for:
+
+cards in hand
+
+stock/discard contents
+
+whose turn it is
+
+scoring
+
+lobby membership
+
+disconnect state
+
+The client must never decide legality on its own.
+
+10.2 Validation rules
+
+Server must reject:
+
+acting when not your turn
+
+discarding before drawing
+
+drawing twice
+
+discarding card not in hand
+
+joining full/in-progress lobby as new player
+
+invalid reconnect claims
+
+malformed payloads
+
+11. Reconnect design
+11.1 Session handling
+
+When player first joins:
+
+generate session_token
+
+store in browser localStorage
+
+tie it to lobby and player slot
+
+On reconnect:
+
+browser reconnects WebSocket
+
+sends session_token and lobby code
+
+server restores socket binding if within grace window
+
+11.2 Disconnect policy
+
+When socket drops:
+
+mark player connected = false
+
+set reconnect_deadline = now + 30s
+
+notify opponent
+
+preserve game state
+
+background cleanup task checks expiry
+
+if deadline passes, forfeit match
+
+11.3 UI behavior
+
+Disconnected opponent banner:
+
+“Opponent disconnected. Waiting up to 30 seconds for reconnection.”
+
+Disconnected self banner:
+
+“Reconnecting…”
+
+On success:
+
+restore latest game state automatically
+
+12. Suggested REST endpoints
+
+These can be thin wrappers around server state.
+
+GET /
+
+Serve entry page
+
+GET /api/lobbies
+
+Return visible joinable lobbies
+
+POST /api/lobbies
+
+Create lobby
+
+Body:
+
+{
+  "display_name": "Andrew"
+}
+POST /api/lobbies/join
+
+Join by code or lobby ID
+
+{
+  "display_name": "Chris",
+  "join_code": "Q7KD"
+}
+POST /api/lobbies/{code}/leave
+
+Leave lobby
+
+GET /api/lobbies/{code}
+
+Get lobby snapshot
+
+GET /api/lobbies/{code}/state
+
+Get current game/lobby state for reload/reconnect bootstrap
+
+WS /ws
+
+Main WebSocket endpoint
+
+13. Suggested frontend behaviors
+Home screen
+
+disable join/create until valid name entered
+
+auto-refresh lobby list every few seconds or via lightweight socket event
+
+show lobby status and occupancy
+
+Lobby screen
+
+display copyable join code
+
+show whether player is host/seat 1 or guest/seat 2
+
+if second player joins, auto-transition to game after brief countdown
+
+Game screen
+
+player hand clickable
+
+buttons appear contextually:
+
+draw stock
+
+draw discard
+
+discard selected card
+
+knock
+
+gin
+
+opponent hand displayed as card backs with card count
+
+action log:
+
+“Andrew drew from discard”
+
+“Chris discarded 7♣”
+
+“Andrew knocked”
+
+end-round summary modal
+
+14. Development milestones
+Phase 1 — Core design and rules engine
+
+Build:
+
+card/deck model
+
+turn model
+
+scoring logic
+
+gin/knock/deadwood calculations
+
+round progression
+
+match progression
+
+Deliverable: tested pure-Python rules engine
+
+Phase 2 — Lobby and session system
+
+Build:
+
+create/join/leave lobbies
+
+lobby listing
+
+session tokens
+
+seat assignment
+
+reconnect tracking
+
+timeout cleanup
+
+Deliverable: multiple lobbies working without UI polish
+
+Phase 3 — Realtime server transport
+
+Build:
+
+WebSocket connection manager
+
+state sync events
+
+action events
+
+heartbeat system
+
+reconnect restore
+
+Deliverable: two clients can drive a game via JSON events
+
+Phase 4 — Card-table frontend
+
+Build:
+
+home page
+
+lobby page
+
+styled game table
+
+action buttons
+
+hand rendering
+
+turn indicators
+
+banners/modals
+
+Deliverable: polished playable MVP UI
+
+Phase 5 — Match flow and robustness
+
+Build:
+
+round end modal
+
+cumulative scoring
+
+match end
+
+rematch/new lobby flow
+
+refresh/reconnect testing
+
+invalid action handling
+
+browser/local session handling
+
+Deliverable: stable end-to-end playable system
+
+Phase 6 — Nice extras
+
+Optional:
+
+sound cues
+
+mild card animations
+
+better score history
+
+reconnect countdown UI
+
+card sorting in hand
+
+drag-and-drop discard
+
+15. Acceptance criteria
+
+The MVP is done when all of the following are true:
+
+Two users on the same LAN can open the app from separate browsers.
+
+Each user can set a display name.
+
+A user can create a lobby and receive a join code.
+
+Another user can join either from the visible lobby list or by entering the code.
+
+Multiple lobbies can exist simultaneously without state collision.
+
+Once two players are present, a full match of Gin Rummy can be played.
+
+Each player sees themselves at the bottom of the table and the opponent at the top.
+
+The server enforces all turn and scoring rules.
+
+If a player refreshes or briefly disconnects, they can rejoin automatically within 30 seconds.
+
+If they do not return within 30 seconds, the match ends by forfeit.
+
+Both players receive clear UI updates for disconnects, reconnects, round ends, and match end.
+
+The app can be started on a LAN machine with a simple Python launch command and accessed by local IP.
+
+16. Stretch goals
+
+Not MVP, but very sensible later:
+
+3D table mode
+
+Three.js card table
+
+animated card placement
+
+camera per player seat
+
+fancy table environment
+
+Persistence
+
+SQLite storage for match history
+
+resumable matches after server restart
+
+named profiles/stats
+
+More UX
+
+spectator mode
+
+chat
+
+sound effects
+
+animated meld reveal
+
+settings panel
+
+Gameplay extras
+
+house rules
+
+score target options
+
+hints / deadwood helper
+
+bot opponent
