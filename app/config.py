@@ -1,0 +1,12 @@
+RECONNECT_TIMEOUT = 30          # seconds
+MATCH_TARGET_SCORE = 100        # points to win match
+LOBBY_CODE_LENGTH = 4           # characters in join code
+SERVER_HOST = "0.0.0.0"
+SERVER_PORT = 8000
+HEARTBEAT_INTERVAL = 5          # seconds
+HEARTBEAT_TIMEOUT = 10          # seconds before marking disconnect
+GIN_BONUS = 25
+KNOCK_BONUS = 0
+UNDERCUT_BONUS = 25
+MAX_DEADWOOD_TO_KNOCK = 10
+BIG_GIN_BONUS = 31

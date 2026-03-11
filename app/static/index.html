@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gin Rummy</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+<!-- Banner -->
+<div id="banner" class="banner"></div>
+
+<!-- ── Krusherdom Hint toggle + panel ─────────────────────────────── -->
+<button id="hint-toggle" class="hint-toggle" title="Strategy Advisor" style="display:none;">&#9733;</button>
+<div id="hint-panel" class="hint-panel">
+    <button class="hint-close" id="hint-close">&times;</button>
+    <h2>&#9733; Strategy Advisor</h2>
+    <div id="hint-body"></div>
+</div>
+
+<!-- ── Home Screen ────────────────────────────────────────────────── -->
+<div id="home-screen" class="screen active">
+    <h1 class="home-title">Gin Rummy</h1>
+    <p class="home-subtitle">LAN Multiplayer Card Game</p>
+
+    <div class="home-card">
+        <div class="input-group">
+            <label for="name-input">Your Name</label>
+            <input type="text" id="name-input" placeholder="Enter display name..." maxlength="20" autocomplete="off">
+        </div>
+
+        <button id="create-btn" class="btn btn-primary">Create Lobby</button>
+
+        <div class="divider">or join</div>
+
+        <div style="display:flex;gap:8px;">
+            <input type="text" id="join-code-input" placeholder="Enter code..." maxlength="6" style="flex:1;text-transform:uppercase;font-family:monospace;font-size:18px;text-align:center;letter-spacing:4px;" autocomplete="off">
+            <button id="join-btn" class="btn btn-secondary">Join</button>
+        </div>
+
+        <div class="divider">open lobbies</div>
+
+        <div id="lobby-list" class="lobby-list">
+            <div style="color:var(--text-dim);font-size:13px;padding:8px;">No open lobbies</div>
+        </div>
+
+        <div id="home-error" class="error-msg"></div>
+    </div>
+</div>
+
+<!-- ── Lobby Screen ───────────────────────────────────────────────── -->
+<div id="lobby-screen" class="screen">
+    <div class="lobby-card">
+        <h3 style="color:var(--text-dim);font-size:13px;margin-bottom:4px;">Lobby Code</h3>
+        <div id="lobby-code-display" class="lobby-code-display">----</div>
+        <p style="font-size:12px;color:var(--text-dim);margin-bottom:16px;">Share this code with your opponent</p>
+
+        <div id="lobby-players" class="lobby-players"></div>
+
+        <p id="lobby-status" style="color:var(--gold);font-size:14px;margin:12px 0;">Waiting for opponent...</p>
+
+        <button id="lobby-leave-btn" class="btn btn-danger" style="margin-top:8px;">Leave Lobby</button>
+    </div>
+</div>
+
+<!-- ── Settings Screen ──────────────────────────────────────────────── -->
+<div id="settings-screen" class="screen">
+    <div class="settings-card">
+        <h2 class="settings-title">Match Settings</h2>
+        <h3 class="settings-subtitle">Choose Your Card Back</h3>
+        <div id="color-swatches" class="color-swatches"></div>
+        <div class="settings-divider"></div>
+        <div id="settings-players" class="settings-players"></div>
+        <button id="ready-btn" class="btn btn-primary btn-ready">Ready</button>
+    </div>
+</div>
+
+<!-- ── Game Screen ────────────────────────────────────────────────── -->
+<div id="game-screen" class="screen">
+    <div class="game-table">
+        <!-- Turn indicator -->
+        <div id="turn-indicator" class="turn-indicator">Waiting...</div>
+
+        <!-- Opponent area -->
+        <div class="opponent-area">
+            <div id="opponent-name" class="opponent-name">Opponent</div>
+            <div id="opponent-hand" class="opponent-hand"></div>
+        </div>
+
+        <!-- Center area with piles -->
+        <div class="center-area">
+            <!-- Score panel -->
+            <div class="score-panel">
+                <h4>Scores</h4>
+                <div id="score-panel-body"></div>
+            </div>
+
+            <!-- Piles -->
+            <div class="pile">
+                <div id="stock-pile" class="stock-pile-visual">
+                    <span id="stock-count" class="count">0</span>
+                </div>
+                <span class="pile-label">Stock</span>
+            </div>
+
+            <div class="pile">
+                <div id="discard-pile" class="discard-pile-visual">
+                    <span style="color:var(--text-dim);font-size:11px;">DISCARD</span>
+                </div>
+                <span class="pile-label">Discard</span>
+            </div>
+
+            <!-- Action log -->
+            <div class="action-log">
+                <h4>Log</h4>
+                <div id="action-log-body"></div>
+            </div>
+        </div>
+
+        <!-- Player area -->
+        <div class="player-area">
+            <div id="action-buttons" class="action-buttons"></div>
+            <div id="hand-controls" class="hand-controls">
+                <button class="btn-tiny" onclick="sortByRank()">Sort by Rank</button>
+                <button class="btn-tiny" onclick="sortBySuit()">Sort by Suit</button>
+            </div>
+            <div id="player-hand" class="player-hand"></div>
+            <div class="player-info-row">
+                <div id="player-name-label" class="player-name-label">You</div>
+                <div id="deadwood-counter" class="deadwood-counter"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ── In-game Settings toggle + panel ─────────────────────────────── -->
+<button id="game-settings-toggle" class="game-settings-toggle" title="Settings">&#9881;</button>
+<div id="game-settings-panel" class="game-settings-panel">
+    <button class="game-settings-close" id="game-settings-close">&times;</button>
+    <h2>Settings</h2>
+
+    <h3>Board Theme</h3>
+    <div id="theme-options" class="theme-options"></div>
+
+    <h3>Card Size</h3>
+    <input type="range" id="card-size-slider" min="50" max="100" value="70" class="settings-slider">
+
+    <h3>Card Back</h3>
+    <div id="ingame-card-backs" class="color-swatches"></div>
+
+    <h3>Hand Display</h3>
+    <div class="radio-toggle-row" style="margin-bottom:8px;">
+        <label class="toggle-label">
+            <input type="checkbox" id="show-meld-toggle" checked>
+            <span class="toggle-slider"></span>
+        </label>
+        <span style="color:var(--text-dim);font-size:13px;">Show Meld Groups</span>
+    </div>
+    <div class="radio-toggle-row">
+        <label class="toggle-label">
+            <input type="checkbox" id="preserve-meld-toggle" checked>
+            <span class="toggle-slider"></span>
+        </label>
+        <span style="color:var(--text-dim);font-size:13px;">Preserve Hand Order</span>
+    </div>
+
+    <h3>Club Radio</h3>
+    <div class="radio-toggle-row">
+        <label class="toggle-label">
+            <input type="checkbox" id="club-radio-toggle">
+            <span class="toggle-slider"></span>
+        </label>
+        <span id="radio-status" style="color:var(--text-dim);font-size:13px;">Off</span>
+        <button id="radio-skip" class="btn-tiny" style="display:none;" onclick="skipTrack()">Skip &#x23ED;</button>
+    </div>
+    <div id="radio-track-name" class="radio-track-name" style="margin-top:6px;"></div>
+</div>
+
+<!-- ── Help toggle + panel ─────────────────────────────────────────── -->
+<button id="help-toggle" class="help-toggle" title="Game Rules">?</button>
+<div id="help-panel" class="help-panel">
+    <button class="help-close" id="help-close">&times;</button>
+    <h2>Gin Rummy Rules</h2>
+
+    <h3>Objective</h3>
+    <p>Be the first player to reach <strong>100 points</strong> across multiple rounds. Each round, form
+    <strong>melds</strong> (sets and runs) to reduce your <strong>deadwood</strong> (unmatched cards).</p>
+
+    <h3>Card Values</h3>
+    <div class="card-values">
+        <div>Ace: <span>1 point</span></div>
+        <div>2&ndash;9: <span>Face value</span></div>
+        <div>10, J, Q, K: <span>10 points</span></div>
+    </div>
+
+    <h3>Melds</h3>
+    <ul>
+        <li><strong>Set:</strong> 3 or 4 cards of the same rank (e.g. 7&#9829; 7&#9830; 7&#9827;)</li>
+        <li><strong>Run:</strong> 3 or more consecutive cards of the same suit (e.g. 4&#9824; 5&#9824; 6&#9824;)</li>
+    </ul>
+
+    <h3>Turn Structure</h3>
+    <ul>
+        <li><strong>Draw:</strong> Take one card from either the Stock (face-down) or Discard (face-up) pile</li>
+        <li><strong>Discard:</strong> Place one card from your hand onto the Discard pile</li>
+    </ul>
+    <p>You must draw before you can discard.</p>
+
+    <h3>Ending a Round</h3>
+    <ul>
+        <li><strong>Knock:</strong> After drawing, if your deadwood totals 10 or less, you may discard and knock. Your opponent then lays off cards against your melds.</li>
+        <li><strong>Gin:</strong> If your deadwood is exactly 0, you may declare Gin for a 25-point bonus.</li>
+        <li><strong>Undercut:</strong> If the opponent's deadwood is equal to or less than the knocker's, the opponent scores the difference plus a 25-point bonus.</li>
+        <li><strong>Wall:</strong> If the stock is exhausted, the round is a draw.</li>
+    </ul>
+
+    <h3>Scoring</h3>
+    <ul>
+        <li><strong>Knock:</strong> Winner scores the difference in deadwood</li>
+        <li><strong>Gin:</strong> Winner scores opponent's deadwood + 25 bonus</li>
+        <li><strong>Undercut:</strong> Undercutter scores the difference + 25 bonus</li>
+    </ul>
+
+    <h3>Controls</h3>
+    <ul>
+        <li><strong>Click</strong> a card to select it for discard/knock/gin</li>
+        <li><strong>Drag</strong> cards to rearrange your hand and group melds</li>
+        <li>Use <strong>Sort</strong> buttons to auto-sort by rank or suit</li>
+        <li>Click <strong>Stock</strong> or <strong>Discard</strong> pile to draw</li>
+    </ul>
+
+    <h3>Disconnection</h3>
+    <p>If a player disconnects, they have <strong>30 seconds</strong> to reconnect. If they don't return, the match is forfeited.</p>
+</div>
+
+<!-- ── Modal overlay ──────────────────────────────────────────────── -->
+<div id="modal-overlay" class="modal-overlay">
+    <div id="modal-content" class="modal"></div>
+</div>
+
+<script src="/static/js/app.js"></script>
+</body>
+</html>
